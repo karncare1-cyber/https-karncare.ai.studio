@@ -11,6 +11,7 @@ import {
   GitCompare,
   HeartPulse,
   History,
+  IndianRupee,
   MapPin,
   Package,
   Pill,
@@ -265,6 +266,10 @@ export const MarketplaceView: React.FC<{ onNavigatePortal: () => void }> = ({ on
   const [qualificationFilter, setQualificationFilter] = useState('All');
   const [availabilityFilter, setAvailabilityFilter] = useState('All');
   const [maxPriceInr, setMaxPriceInr] = useState<number>(6000);
+  const [highestRatedOnly, setHighestRatedOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [underBudgetOnly, setUnderBudgetOnly] = useState(false);
+  const [shift24hReadyOnly, setShift24hReadyOnly] = useState(false);
   const [compareStaffIds, setCompareStaffIds] = useState<string[]>([]);
   const [showCompare, setShowCompare] = useState(false);
 
@@ -406,11 +411,21 @@ export const MarketplaceView: React.FC<{ onNavigatePortal: () => void }> = ({ on
       }))
       .filter((s) => {
         if (qualificationFilter !== 'All' && s.category !== qualificationFilter) return false;
+        if (availabilityFilter === 'available' && s.availabilityStatus !== 'available') return false;
         if (availabilityFilter === 'active_pool' && !['available', 'on_duty'].includes(s.availabilityStatus)) {
           return false;
         }
         if (availabilityFilter === 'on_duty' && s.availabilityStatus !== 'on_duty') return false;
         if (availabilityFilter === 'off_duty' && s.availabilityStatus !== 'off_duty') return false;
+        if (verifiedOnly && s.verificationStatus !== 'verified') return false;
+        if (highestRatedOnly && s.ratingAvg < 450) return false;
+        if (underBudgetOnly && s.shift12hPaise > 150000) return false;
+        if (
+          shift24hReadyOnly &&
+          (s.shift24hPaise <= 0 || ['off_duty', 'suspended'].includes(s.availabilityStatus))
+        ) {
+          return false;
+        }
         if (languageFilter !== 'All' && !s.languages.includes(languageFilter)) return false;
         if (s.shift12hPaise / 100 > maxPriceInr) return false;
         if (searchQuery.trim()) {
@@ -424,8 +439,25 @@ export const MarketplaceView: React.FC<{ onNavigatePortal: () => void }> = ({ on
         }
         return true;
       })
-      .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [marketplace.staff, activeTab, selectedLocality, qualificationFilter, availabilityFilter, languageFilter, maxPriceInr, searchQuery]);
+      .sort((a, b) =>
+        highestRatedOnly
+          ? b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm
+          : a.distanceKm - b.distanceKm
+      );
+  }, [
+    marketplace.staff,
+    activeTab,
+    selectedLocality,
+    qualificationFilter,
+    availabilityFilter,
+    verifiedOnly,
+    highestRatedOnly,
+    underBudgetOnly,
+    shift24hReadyOnly,
+    languageFilter,
+    maxPriceInr,
+    searchQuery,
+  ]);
 
   const staffingCounts = useMemo(() => {
     const onDuty = marketplace.staff.filter((s) => s.availabilityStatus === 'on_duty').length;
@@ -454,6 +486,9 @@ export const MarketplaceView: React.FC<{ onNavigatePortal: () => void }> = ({ on
       }))
       .filter((p) => {
         if (allowed && !allowed.includes(p.providerType)) return false;
+        if (verifiedOnly && !p.isVerified) return false;
+        if (highestRatedOnly && p.ratingAvg < 450) return false;
+        if (underBudgetOnly && p.basePricePaise > 150000) return false;
         if (languageFilter !== 'All' && !p.languages.includes(languageFilter)) return false;
         if (p.basePricePaise / 100 > maxPriceInr) return false;
         if (searchQuery.trim()) {
@@ -466,8 +501,23 @@ export const MarketplaceView: React.FC<{ onNavigatePortal: () => void }> = ({ on
         }
         return true;
       })
-      .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [marketplace.providers, activeTab, selectedLocality, languageFilter, maxPriceInr, searchQuery]);
+      .sort((a, b) =>
+        highestRatedOnly
+          ? b.ratingAvg - a.ratingAvg || a.distanceKm - b.distanceKm
+          : a.distanceKm - b.distanceKm
+      );
+  }, [
+    marketplace.providers,
+    activeTab,
+    selectedLocality,
+    availabilityFilter,
+    verifiedOnly,
+    highestRatedOnly,
+    underBudgetOnly,
+    languageFilter,
+    maxPriceInr,
+    searchQuery,
+  ]);
 
   const popularStaffAndDoctors = useMemo(() => {
     const topStaff = [...marketplace.staff]
@@ -821,6 +871,116 @@ export const MarketplaceView: React.FC<{ onNavigatePortal: () => void }> = ({ on
                 className="absolute right-3 top-3 rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Interactive Quick-Filter Buttons Below Search Bar */}
+        <div
+          role="group"
+          aria-label="Quick service listing filters"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5"
+        >
+          <div className="flex max-w-full items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+            <button
+              type="button"
+              aria-pressed={availabilityFilter === 'available'}
+              onClick={() =>
+                setAvailabilityFilter((prev) => (prev === 'available' ? 'All' : 'available'))
+              }
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                availabilityFilter === 'available'
+                  ? 'border-[#159B91] bg-[#159B91] text-white shadow-sm'
+                  : 'border-[#123B63]/15 bg-[#F7F9FB] text-[#123B63] hover:border-[#159B91] hover:bg-white hover:text-[#0F766E]'
+              }`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              Available Now
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={highestRatedOnly}
+              onClick={() => setHighestRatedOnly((prev) => !prev)}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                highestRatedOnly
+                  ? 'border-[#123B63] bg-[#123B63] text-white shadow-sm'
+                  : 'border-[#123B63]/15 bg-[#F7F9FB] text-[#123B63] hover:border-[#159B91] hover:bg-white hover:text-[#0F766E]'
+              }`}
+            >
+              <Star
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  highestRatedOnly ? 'fill-[#D9B66F] text-[#D9B66F]' : 'text-[#D9B66F]'
+                }`}
+              />
+              Highest Rated
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={verifiedOnly}
+              onClick={() => setVerifiedOnly((prev) => !prev)}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                verifiedOnly
+                  ? 'border-[#159B91] bg-[#159B91] text-white shadow-sm'
+                  : 'border-[#123B63]/15 bg-[#F7F9FB] text-[#123B63] hover:border-[#159B91] hover:bg-white hover:text-[#0F766E]'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              Verified
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={underBudgetOnly}
+              onClick={() => setUnderBudgetOnly((prev) => !prev)}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                underBudgetOnly
+                  ? 'border-[#123B63] bg-[#123B63] text-white shadow-sm'
+                  : 'border-[#123B63]/15 bg-[#F7F9FB] text-[#123B63] hover:border-[#159B91] hover:bg-white hover:text-[#0F766E]'
+              }`}
+            >
+              <IndianRupee className="h-3.5 w-3.5 shrink-0" />
+              Under ₹1,500
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={shift24hReadyOnly}
+              onClick={() => setShift24hReadyOnly((prev) => !prev)}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                shift24hReadyOnly
+                  ? 'border-[#123B63] bg-[#123B63] text-white shadow-sm'
+                  : 'border-[#123B63]/15 bg-[#F7F9FB] text-[#123B63] hover:border-[#159B91] hover:bg-white hover:text-[#0F766E]'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              24h Shift Ready
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs shrink-0">
+            <span className="font-mono font-semibold tabular-nums text-[#0F766E]">
+              {filteredStaff.length + filteredProviders.length} matching listings
+            </span>
+            {(availabilityFilter === 'available' ||
+              highestRatedOnly ||
+              verifiedOnly ||
+              underBudgetOnly ||
+              shift24hReadyOnly) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAvailabilityFilter('All');
+                  setHighestRatedOnly(false);
+                  setVerifiedOnly(false);
+                  setUnderBudgetOnly(false);
+                  setShift24hReadyOnly(false);
+                }}
+                className="font-semibold text-[#123B63] underline-offset-2 hover:text-[#0F766E] hover:underline"
+              >
+                Clear filters
               </button>
             )}
           </div>
@@ -1207,6 +1367,7 @@ export const MarketplaceView: React.FC<{ onNavigatePortal: () => void }> = ({ on
               className="rounded-xl border border-slate-200 bg-[#F7F9FB] px-3 py-1.5 text-xs font-medium text-[#123B63]"
             >
               <option value="All">All Availability</option>
+              <option value="available">Available Now</option>
               <option value="active_pool">Available & On-Duty</option>
               <option value="on_duty">On-Duty Only</option>
               <option value="off_duty">Off-Duty Only</option>

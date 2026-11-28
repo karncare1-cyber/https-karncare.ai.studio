@@ -3,6 +3,7 @@
   "appId": "1:541138142912:web:7eae1e795551033aa78f25",
   "apiKey": "AIzaSyAy7iQ0dAuJjbQDtzd47i2Ti6TJs353Oto",
   "authDomain": "forward-catbird-74cnq.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-karncare-023a6859-b812-4a28-a72b-bbcd2ec18339",
   "storageBucket": "forward-catbird-74cnq.firebasestorage.app",
   "messagingSenderId": "541138142912",
   "measurementId": "",
