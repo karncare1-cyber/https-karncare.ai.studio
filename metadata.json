@@ -1,0 +1,6 @@
+{
+  "name": "KARNCARE",
+  "description": "Multi-provider healthcare super app and open marketplace for verified home nursing, caretakers, doctors, hospitals, pharmacies, medical equipment, and ambulance coordination in Bengaluru and across India.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
